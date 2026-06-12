@@ -1,0 +1,38 @@
+services:
+  camera-stream:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rpi-camera-stream
+    ports:
+      - "5000:5000"
+    privileged: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - /dev:/dev
+      # libcamera enumerates cameras via udev; without this, rpicam sees "no cameras available".
+      - /run/udev:/run/udev:ro
+      - /etc/rpi-camera-stream/stream.env:/app/runtime/stream.env
+      - /etc/rpi-camera-stream/plant-ai:/app/runtime/plant-ai
+    environment:
+      - UI_MODE=react
+      - STATIC_DIR=/app/frontend/dist
+      - TEMPLATES_DIR=/app/templates
+      - HOST=0.0.0.0
+      - PORT=5000
+      - CAMERA_INDEX=0
+      # CSI on Raspberry Pi: use libcamera via rpicam-jpeg (see Dockerfile). For USB webcams use CAPTURE_MODE=opencv.
+      - CAPTURE_MODE=rpicam
+      - CAMERA_WIDTH=640
+      - CAMERA_HEIGHT=480
+      - STREAM_FPS=10
+      - JPEG_QUALITY=70
+      - RETRY_DELAY_SECONDS=0.1
+      - LOG_LEVEL=INFO
+      # Optional: protect mutating APIs and /internal/snapshot when set (see README Security).
+      - API_TOKEN=${API_TOKEN:-}
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-}
+      # Plant AI: Ollama running on host is reachable via host.docker.internal
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+    restart: unless-stopped

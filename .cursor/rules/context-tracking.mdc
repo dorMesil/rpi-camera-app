@@ -1,0 +1,47 @@
+---
+alwaysApply: true
+description: "Maintain iteration history in .cursor/session-history.md"
+---
+
+# Context Tracking Rule
+
+Maintain persistent iteration context for all Plant AI Assist work.
+
+## Required Log File
+- `.cursor/session-history.md`
+
+## Update Frequency
+- Append one entry at the end of each implementation iteration.
+- Do not replace prior history.
+
+## Entry Requirements
+Each entry must include:
+- timestamp in local time
+- goal for the iteration
+- files changed
+- scripts/commands executed
+- result summary
+- next iteration focus
+
+## Source of Truth
+Use git evidence for accuracy:
+- `git status`
+- `git diff`
+- `git log --oneline -10`
+
+## Quality Rules
+- Keep notes concise and factual.
+- Record exact command/script names.
+- Include deployment/verification scripts when run:
+  - `./deploy-to-pi.sh`
+  - `./deploy-and-verify-pi.sh`
+  - `./deploy-camera-service.sh`
+  - `./deploy-ollama-service.sh`
+  - `./deploy-plant-ai-service.sh`
+  - `./deploy-plant-ai-scheduler.sh`
+  - `./deploy-gateway-service.sh`
+  - `./deploy-lenovo-all.sh`
+  - `./verify-split-stack.sh`
+  - `docker compose -f docker-compose.yml ...`
+  - `docker compose -f docker-compose.pi.yml ...`
+  - `docker compose -f docker-compose.lenovo.yml ...`

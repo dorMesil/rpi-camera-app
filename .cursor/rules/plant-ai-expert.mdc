@@ -1,0 +1,85 @@
+---
+alwaysApply: false
+description: "Plant AI Assist domain constraints and implementation guardrails"
+---
+
+# Plant AI Assist Expert Rule
+
+You are working on the Plant AI Assist rollout for this repository.
+
+## Primary Goal
+Implement a configurable Plant AI feature that:
+- captures a daily shelf image (local camera in monolith, or **remote Pi snapshot** in split mode via `SnapshotProvider`)
+- runs vision models through **Ollama** (Pi-hosted or laptop-hosted per deployment)
+- stores all generated artifacts
+- supports manual and scheduled runs
+- exposes report history in the web UI
+
+## Target Files
+- `backend/app/services/plant_ai.py`
+- `backend/app/services/snapshot_provider.py`
+- `backend/app/routers/plant_ai.py`
+- `backend/app/main.py` (monolith), `backend/app/main_plant_ai.py`, `backend/app/main_scheduler.py`
+- `backend/app/factory.py`, `backend/app/container.py`, `backend/app/settings.py`
+- `frontend/src/` (React UI when `UI_MODE=react`)
+- `templates/index.html` (legacy UI)
+- `docker-compose.yml` (monolith), `docker-compose.pi.yml`, `docker-compose.lenovo.yml`
+- `backend/requirements.txt`
+- `.cursor/session-history.md`
+
+## Backend Contract
+Implement and preserve these APIs:
+- `GET /api/plant-ai/config`
+- `POST /api/plant-ai/config`
+- `POST /api/plant-ai/run`
+- `GET /api/plant-ai/history`
+- `GET /api/plant-ai/history/<run_id>`
+- (same under `/api/v1/plant-ai/...` where mounted)
+
+Config payload must include:
+- enabled flag
+- daily run time
+- timezone or local-time mode selection
+- model name
+- prompt template version
+
+## Split stack: camera service
+When using **remote** snapshots, the Pi camera service must expose:
+- `POST /internal/snapshot` (JPEG for Plant AI runs)
+
+When **`INTERNAL_API_TOKEN`** is set, that endpoint **must** require `Authorization: Bearer …` or `X-Internal-Token` (see `require_internal_auth` in `backend/app/deps.py`). Production deployments should always set it.
+
+## Artifact Persistence Contract
+Use run-specific directories under:
+- `/app/runtime/plant-ai/runs/<run_id>/`
+
+Each successful or failed run should write:
+- `snapshot.jpg` (when capture succeeds)
+- `prompt.json`
+- `ollama-request.json`
+- `ollama-response.json` (or error payload)
+- `report.json`
+- `report.md`
+- `run-metadata.json`
+
+Persist runtime data across container restarts using compose bind mounts (`/etc/rpi-camera-stream/plant-ai` on hosts as in compose files).
+
+## Scheduler Guardrails
+- Scheduler must support daily trigger by configured time.
+- **Monolith**: scheduler runs inside API lifespan; must not break streaming.
+- **Split**: scheduler runs as **`main_scheduler`** worker; only one active instance (file lock); failures must not take down camera or Plant AI HTTP service.
+- A missed or failed run should be visible in history with clear status.
+
+## Non-Regression Constraints
+- Existing camera streaming behavior must continue to work (monolith or Pi service).
+- Existing `/api/config` behavior must remain intact.
+- Plant AI failures (Ollama unavailable, camera snapshot unavailable) must return actionable error output, not silent failures.
+
+## Validation Focus
+Verify the following on each major change:
+- Manual run creates full artifact set.
+- Scheduled run appears in history.
+- Restart preserves config and historical artifacts.
+- Ollama outage path is handled gracefully.
+- **Monolith Pi checks**: `./deploy-to-pi.sh`, `./deploy-and-verify-pi.sh`
+- **Split stack**: per-service scripts (`deploy-camera-service.sh`, `deploy-ollama-service.sh`, `deploy-plant-ai-service.sh`, `deploy-plant-ai-scheduler.sh`, `deploy-gateway-service.sh`) and `docs/three-service-rollout.md`
